@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Matematika kompetenciamérés gyakorló — 6. osztály</title>
+  <style>
+    body {font-family: 'Segoe UI', Roboto, sans-serif; background: #f2f7ff; margin: 0; padding: 20px;}
+    .container {max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+    h1 {text-align: center; color: #004aad;}
+    .controls {display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;}
+    input, select, button {padding: 8px; border-radius: 5px; border: 1px solid #ccc;}
+    button {background: #004aad; color: white; border: none; cursor: pointer;}
+    button:hover {background: #00357a;}
+    .card {background: #f9fbff; border-radius: 10px; padding: 15px; margin-bottom: 10px;}
+    .question {font-weight: bold;}
+    .solution {display: none; background: #eef2ff; padding: 8px; border-radius: 6px; margin-top: 8px;}
+    .result {margin-top: 8px; padding: 8px; border-radius: 6px;}
+    .correct {background: #d1fae5; color: #065f46;}
+    .wrong {background: #fee2e2; color: #991b1b;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Matematika kompetenciamérés gyakorló — 6. osztály</h1>
+    <div class="controls">
+      <label>Feladatok száma: <input id="numQ" type="number" value="10" min="1" max="20"></label>
+      <label>Téma:
+        <select id="typeFilter">
+          <option value="all">Mind</option>
+          <option value="arit">Számolás</option>
+          <option value="szoveg">Szöveges</option>
+          <option value="mert">Mértékegység / Idő / Százalék</option>
+          <option value="geomb">Geometria / Grafikon</option>
+        </select>
+      </label>
+      <button id="generate">Feladatok generálása</button>
+      <button id="check">Ellenőrzés</button>
+      <button id="solutions">Megoldások mutatása</button>
+    </div>
+    <div id="quiz"></div>
+    <div id="score" style="font-weight: bold; text-align:center; margin-top:10px;"></div>
+  </div>
+
+  <script>
+    const bank = [
+      // Számolási és gondolkodási feladatok
+      {type:'arit', q:'Mennyi 35 × 24 ?', answer:'840', solution:'35 × 24 = 840'},
+      {type:'arit', q:'Melyik szám fele 36 ?', answer:'18', solution:'36 ÷ 2 = 18'},
+      {type:'arit', q:'Mennyi 3/4 részének 48 ?', answer:'36', solution:'48 × 3/4 = 36'},
+      {type:'arit', q:'Mennyi a 15%-a 200-nak?', answer:'30', solution:'200 × 0.15 = 30'},
+      {type:'arit', q:'Melyik nagyobb: 0,75 vagy 3/5 ?', answer:'0,75', solution:'0,75 = 3/4 = 0,75 > 0,6'},
+
+      // Szöveges feladatok
+      {type:'szoveg', q:'Egy busz 180 km-t tesz meg 3 óra alatt. Mennyi az átlagsebessége?', answer:'60', solution:'180 ÷ 3 = 60 km/h'},
+      {type:'szoveg', q:'Egy dobozban 12 piros és 8 kék golyó van. Hányad része kék?', answer:'2/5', solution:'Összesen 20 golyó, 8/20 = 2/5'},
+      {type:'szoveg', q:'Egy könyv ára 3200 Ft, akcióban 25%-kal olcsóbb. Mennyi az akciós ár?', answer:'2400', solution:'3200 × 0,75 = 2400 Ft'},
+      {type:'szoveg', q:'Egy téglalap egyik oldala 8 cm, a másik 12 cm. Mennyi a területe?', answer:'96', solution:'8 × 12 = 96 cm²'},
+      {type:'szoveg', q:'Egy diák naponta 1,5 liter vizet iszik. Hány litert iszik 8 nap alatt?', answer:'12', solution:'1,5 × 8 = 12 liter'},
+
+      // Mértékegység és idő
+      {type:'mert', q:'Hány perc 1,5 óra?', answer:'90', solution:'1,5 × 60 = 90 perc'},
+      {type:'mert', q:'Hány kg 2500 gramm?', answer:'2,5', solution:'2500 ÷ 1000 = 2,5 kg'},
+      {type:'mert', q:'Egy út hossza 4,2 km. Hány méter ez?', answer:'4200', solution:'4,2 × 1000 = 4200 m'},
+      {type:'mert', q:'Egy póló ára 6000 Ft, de 10%-os kedvezménnyel vásároljuk meg. Mennyit fizetünk?', answer:'5400', solution:'6000 × 0,9 = 5400 Ft'},
+
+      // Geometria, grafikon
+      {type:'geomb', q:'Egy négyzet kerülete 24 cm. Mekkora az oldala?', answer:'6', solution:'24 ÷ 4 = 6 cm'},
+      {type:'geomb', q:'Egy derékszögű háromszög egyik befogója 3 cm, a másik 4 cm. Mennyi az átfogó?', answer:'5', solution:'3²+4²=9+16=25 → √25=5 cm'},
+      {type:'geomb', q:'Egy oszlopdiagramon az almák száma 12, a körtéké 18. Milyen arányban vannak az almák a körtékhez képest?', answer:'2:3', solution:'12:18 egyszerűsítve 2:3'},
+      {type:'geomb', q:'Egy téglatest térfogata 240 cm³, alapja 8×5 cm. Mekkora a magasság?', answer:'6', solution:'240 ÷ (8×5) = 6 cm'},
+      {type:'geomb', q:'Egy kör átmérője 10 cm. Mennyi a sugara?', answer:'5', solution:'10 ÷ 2 = 5 cm'}
+    ];
+
+    let current = [];
+
+    function pickQuestions(n, filter){
+      const filtered = bank.filter(q => filter==='all' || q.type===filter);
+      const result = [];
+      for(let i=0; i<n; i++){
+        result.push(filtered[Math.floor(Math.random()*filtered.length)]);
+      }
+      return result;
+    }
+
+    function render(){
+      const quiz = document.getElementById('quiz');
+      quiz.innerHTML = '';
+      current.forEach((q,i)=>{
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `<div class='question'>${i+1}. ${q.q}</div><input type='text' id='ans${i}' style='width:100%;margin-top:8px;padding:6px;'><div class='solution'>Megoldás: ${q.solution}</div>`;
+        quiz.appendChild(div);
+      });
+    }
+
+    document.getElementById('generate').addEventListener('click', ()=>{
+      const n = parseInt(document.getElementById('numQ').value);
+      const t = document.getElementById('typeFilter').value;
+      current = pickQuestions(n, t);
+      render();
+      document.getElementById('score').textContent = '';
+    });
+
+    document.getElementById('check').addEventListener('click', ()=>{
+      let correct = 0;
+      current.forEach((q,i)=>{
+        const ans = document.getElementById('ans'+i).value.trim().replace(',', '.');
+        const card = document.getElementsByClassName('card')[i];
+        const result = document.createElement('div');
+        result.classList.add('result');
+        if(ans === q.answer){
+          result.textContent = '✔️ Helyes válasz';
+          result.classList.add('correct');
+          correct++;
+        } else {
+          result.textContent = `❌ Helytelen — helyes válasz: ${q.answer}`;
+          result.classList.add('wrong');
+        }
+        const oldRes = card.querySelector('.result');
+        if(oldRes) oldRes.remove();
+        card.appendChild(result);
+      });
+      document.getElementById('score').textContent = `Eredmény: ${correct}/${current.length} helyes (${Math.round(correct/current.length*100)}%)`;
+    });
+
+    document.getElementById('solutions').addEventListener('click', ()=>{
+      document.querySelectorAll('.solution').forEach(s => s.style.display='block');
+    });
+
+    document.getElementById('generate').click();
+  </script>
+</body>
+</html>
+
+
